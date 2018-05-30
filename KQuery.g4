@@ -161,9 +161,6 @@ queryCommand : '(' 'query' constraintList expression ')'
 
 constraintList :  '['  (expression)*  ']'  ;
 
-/*
-    一般下面两项不会出现,至少目前不会出现
-*/
 evalExprList   :  '['  (expression)*  ']'  ;
 evalArrayList  :  '['  (IDENTIFIER)*  ']'  ; 
 
