@@ -16,6 +16,8 @@ struct Diagnostic {
   std::size_t line;    // 1-based
   std::size_t column;  // 1-based
   std::string message;
+
+  bool operator==(const Diagnostic &) const = default;
 };
 
 // Owns the parse tree together with the token stream it points into.
@@ -26,12 +28,12 @@ public:
   ParseResult(ParseResult &&) noexcept;
   ParseResult &operator=(ParseResult &&) noexcept;
 
-  bool ok() const { return diagnostics().empty(); }
-  const std::vector<Diagnostic> &diagnostics() const;
+  [[nodiscard]] bool ok() const { return diagnostics().empty(); }
+  [[nodiscard]] const std::vector<Diagnostic> &diagnostics() const;
 
   // Root of the parse tree; walk it with a KQueryBaseVisitor subclass. Never
   // null, but incomplete if !ok(). Valid for the lifetime of this object.
-  KQueryParser::KqueryContext *tree() const;
+  [[nodiscard]] KQueryParser::KqueryContext *tree() const;
 
 private:
   struct Impl;
@@ -40,7 +42,7 @@ private:
 
 // Syntax errors are reported through ParseResult::diagnostics(). Input that is
 // not valid UTF-8 throws std::exception.
-ParseResult parse(std::string_view source);
+[[nodiscard]] ParseResult parse(std::string_view source);
 
 // Print the parse tree, one node per line.
 void writeTree(std::ostream &out, const ParseResult &result);

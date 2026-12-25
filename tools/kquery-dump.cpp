@@ -1,9 +1,13 @@
 // Parse a KQuery file and print its parse tree or a JSON form of it.
 #include <exception>
+#include <format>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <ranges>
+#include <span>
 #include <string>
+#include <string_view>
 
 #include "kquery/kquery.h"
 
@@ -36,8 +40,9 @@ int run(Mode mode, const std::string &path) {
 
   const kquery::ParseResult result = kquery::parse(source);
   for (const auto &d : result.diagnostics())
-    std::cerr << (path == "-" ? "<stdin>" : path) << ':' << d.line << ':'
-              << d.column << ": error: " << d.message << '\n';
+    std::cerr << std::format("{}:{}:{}: error: {}\n",
+                             path == "-" ? "<stdin>" : path, d.line, d.column,
+                             d.message);
   if (!result.ok())
     return 1;
 
@@ -53,8 +58,8 @@ int run(Mode mode, const std::string &path) {
 int main(int argc, char **argv) {
   Mode mode = Mode::Tree;
   std::string path;
-  for (int i = 1; i < argc; ++i) {
-    const std::string arg = argv[i];
+  for (const std::string_view arg :
+       std::span(argv, argc) | std::views::drop(1)) {
     if (arg == "--help" || arg == "-h") {
       std::cout << usage;
       return 0;
@@ -64,7 +69,7 @@ int main(int argc, char **argv) {
       mode = Mode::Json;
     } else if (arg == "--check") {
       mode = Mode::Check;
-    } else if (path.empty() && (arg == "-" || arg[0] != '-')) {
+    } else if (path.empty() && (arg == "-" || !arg.starts_with('-'))) {
       path = arg;
     } else {
       std::cerr << usage;

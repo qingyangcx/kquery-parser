@@ -1,5 +1,6 @@
 #include <ostream>
 #include <stdexcept>
+#include <string_view>
 
 #include "antlr4-runtime.h"
 #include "kquery/kquery.h"
@@ -41,7 +42,7 @@ private:
     out_ << ']';
   }
 
-  void quoted(const std::string &text) { out_ << '"' << text << '"'; }
+  void quoted(std::string_view text) { out_ << '"' << text << '"'; }
 
   // "w32" -> 32
   static unsigned long width(const std::string &token) {
@@ -120,7 +121,7 @@ private:
     out_ << ',';
   }
 
-  void op(const std::string &name, antlr4::tree::TerminalNode *widthNode) {
+  void op(std::string_view name, antlr4::tree::TerminalNode *widthNode) {
     out_ << "\"op\":";
     quoted(name);
     optionalWidth(widthNode);

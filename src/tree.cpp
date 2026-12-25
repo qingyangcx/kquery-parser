@@ -1,4 +1,5 @@
 #include <ostream>
+#include <span>
 
 #include "antlr4-runtime.h"
 #include "kquery/kquery.h"
@@ -7,7 +8,7 @@ namespace kquery {
 namespace {
 
 void write(std::ostream &out, antlr4::tree::ParseTree *node,
-           const std::vector<std::string> &ruleNames, std::size_t depth) {
+           std::span<const std::string> ruleNames, std::size_t depth) {
   out << std::string(2 * depth, ' ');
   if (auto *rule = dynamic_cast<antlr4::ParserRuleContext *>(node)) {
     out << ruleNames[rule->getRuleIndex()];

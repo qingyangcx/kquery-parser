@@ -25,7 +25,7 @@ int main(int argc, char **argv) {
   std::set<std::string> rejected;
   std::size_t total = 0;
   for (const auto &entry : fs::recursive_directory_iterator(root)) {
-    if (entry.path().filename().string().find(".kquery") == std::string::npos)
+    if (!entry.path().filename().string().contains(".kquery"))
       continue;
     ++total;
     const std::string name =

@@ -1,6 +1,6 @@
 # kquery-parser
 
-An ANTLR 4 grammar, C++17 library and command-line tool for parsing KQuery.
+An ANTLR 4 grammar, C++23 library and command-line tool for parsing KQuery.
 
 [KQuery](https://klee-se.org/docs/kquery/) is the textual constraint language
 of the [KLEE](https://klee-se.org/) symbolic execution engine. KLEE can write
@@ -16,7 +16,8 @@ needing KLEE or LLVM.
 
 ## Build
 
-You need CMake 3.18 or newer and a C++17 compiler. CI covers Linux and macOS.
+You need CMake 3.28 or newer and a C++23 compiler. CI covers GCC 13 and 15 on
+Linux and Apple Clang 21 on macOS.
 
 ```sh
 cmake -B build
@@ -94,7 +95,8 @@ int main() {
 }
 ```
 
-With `add_subdirectory` or `FetchContent`, link against the `kquery` target.
+With `add_subdirectory` or `FetchContent`, link against the `kquery` target,
+which also makes your target compile as C++23 or newer.
 To walk the tree yourself, subclass `kquery::KQueryBaseVisitor` and visit
 `result.tree()`.
 

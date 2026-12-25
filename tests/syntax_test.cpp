@@ -1,7 +1,9 @@
 // Targeted accept/reject cases for the grammar.
+#include <format>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "KQueryLexer.h"
@@ -12,7 +14,7 @@ namespace {
 
 int failures = 0;
 
-void accept(const std::string &source) {
+void accept(std::string_view source) {
   const auto result = kquery::parse(source);
   if (result.ok())
     return;
@@ -21,7 +23,7 @@ void accept(const std::string &source) {
             << result.diagnostics().front().message << '\n';
 }
 
-void reject(const std::string &source) {
+void reject(std::string_view source) {
   if (!kquery::parse(source).ok())
     return;
   ++failures;
@@ -29,23 +31,23 @@ void reject(const std::string &source) {
 }
 
 // Wrap an expression in a query.
-std::string q(const std::string &expression) {
-  return "(query [] false [" + expression + "])";
+std::string q(std::string_view expression) {
+  return std::format("(query [] false [{}])", expression);
 }
 
-void json(const std::string &expression, const std::string &expected) {
+void json(std::string_view expression, std::string_view expected) {
   const auto result = kquery::parse(q(expression));
   std::ostringstream out;
   if (result.ok())
     kquery::writeJson(out, result);
-  if (out.str().find("\"values\":[" + expected + "]}") != std::string::npos)
+  if (out.view().contains(std::format("\"values\":[{}]}}", expected)))
     return;
   ++failures;
   std::cout << "wrong JSON for " << expression << "\n  expected " << expected
-            << "\n  in " << out.str() << '\n';
+            << "\n  in " << out.view() << '\n';
 }
 
-void token(const std::string &text, std::size_t type) {
+void token(std::string_view text, std::size_t type) {
   antlr4::ANTLRInputStream input(text);
   kquery::KQueryLexer lexer(&input);
   lexer.removeErrorListeners();
@@ -94,20 +96,18 @@ void arrays() {
 }
 
 void bitvectors() {
-  for (const char *op : {"Add", "Sub", "Mul", "UDiv", "SDiv", "URem", "SRem",
-                         "And", "Or", "Xor", "Shl", "LShr", "AShr", "Eq", "Ne",
-                         "Ult", "Ule", "Ugt", "Uge", "Slt", "Sle", "Sgt",
-                         "Sge"}) {
-    const std::string name = op;
-    accept(q("(" + name + " w8 1 N0)"));
-    accept(q("(" + name + " N0 (w8 1))"));
-    reject(q("(" + name + " w8 1)"));
-    reject(q("(" + name + " w8 1 2 3)"));
+  for (std::string_view op :
+       {"Add", "Sub", "Mul", "UDiv", "SDiv", "URem", "SRem", "And",
+        "Or",  "Xor", "Shl", "LShr", "AShr", "Eq",   "Ne",   "Ult",
+        "Ule", "Ugt", "Uge", "Slt",  "Sle",  "Sgt",  "Sge"}) {
+    accept(q(std::format("({} w8 1 N0)", op)));
+    accept(q(std::format("({} N0 (w8 1))", op)));
+    reject(q(std::format("({} w8 1)", op)));
+    reject(q(std::format("({} w8 1 2 3)", op)));
   }
-  for (const char *op : {"Not", "Neg", "ZExt", "SExt", "NotOptimized"}) {
-    const std::string name = op;
-    accept(q("(" + name + " w8 N0)"));
-    reject(q("(" + name + " w8 N0 N1)"));
+  for (std::string_view op : {"Not", "Neg", "ZExt", "SExt", "NotOptimized"}) {
+    accept(q(std::format("({} w8 N0)", op)));
+    reject(q(std::format("({} w8 N0 N1)", op)));
   }
   accept(q("(Select w8 (Eq 0 N0) 1 2)"));
   reject(q("(Select w8 true 1)"));
@@ -122,34 +122,35 @@ void bitvectors() {
 }
 
 void floatingPoint() {
-  for (const char *op : {"FAdd", "FSub", "FMul", "FDiv", "FRem", "FOEq", "FOLt",
-                         "FOLe", "FOGt", "FOGe"})
-    accept(q("(" + std::string(op) + " w64 N0 1.5E+0)"));
-  for (const char *op : {"UIToFP", "SIToFP", "FPToUI", "FPToSI", "FPExt",
-                         "FPTrunc", "FSqrt", "FAbs", "FOrd1", "IsNaN",
-                         "IsInfinite", "IsNormal", "IsSubnormal"})
-    accept(q("(" + std::string(op) + " w32 N0)"));
+  for (std::string_view op : {"FAdd", "FSub", "FMul", "FDiv", "FRem", "FOEq",
+                              "FOLt", "FOLe", "FOGt", "FOGe"})
+    accept(q(std::format("({} w64 N0 1.5E+0)", op)));
+  for (std::string_view op :
+       {"UIToFP", "SIToFP", "FPToUI", "FPToSI", "FPExt", "FPTrunc", "FSqrt",
+        "FAbs", "FOrd1", "IsNaN", "IsInfinite", "IsNormal", "IsSubnormal"})
+    accept(q(std::format("({} w32 N0)", op)));
   accept(q("(FCmp N0 N1 (w4 1))"));
   // Printed by KLEE-float; quoted in its unittests/Expr/ExprTest.cpp.
   accept(q("(Eq false (Slt 0 (ZExt w32 (Slt 0 (SExt w32 (Extract w8 0 "
            "(FAdd w32 (ReadLSB w32 0 f) 1.0E+0)))))))"));
   reject(q("(FCmp N0 N1)"));
   reject(q("(FAdd w64 N0)"));
-  for (const char *constant : {"0.0E+0", "-1.0000000149011612E-1", "2.5",
-                               "0x1.8p+0", "-0x1p-3", "+Inf", "-Inf", "NaN",
-                               "nan", "infinity", "-infinity"})
-    json("(w32 " + std::string(constant) + ")",
-         "{\"const\":\"" + std::string(constant) + "\",\"width\":32}");
+  for (std::string_view constant :
+       {"0.0E+0", "-1.0000000149011612E-1", "2.5", "0x1.8p+0", "-0x1p-3",
+        "+Inf", "-Inf", "NaN", "nan", "infinity", "-infinity"})
+    json(std::format("(w32 {})", constant),
+         std::format(R"({{"const":"{}","width":32}})", constant));
 }
 
 // The numbers, names and keywords in KLEE's kleaver/Lexer/Numbers.kquery,
 // and malformed numbers.
 void tokens() {
   using L = kquery::KQueryLexer;
-  for (const char *text : {"0b0101_0110", "0o0703", "0xABC0_0024", "-0x10",
-                           "+10"})
+  for (std::string_view text :
+       {"0b0101_0110", "0o0703", "0xABC0_0024", "-0x10", "+10"})
     token(text, L::NUMBER);
-  for (const char *text : {"declare", "def", "define", "var", "i32", "fp10.3"})
+  for (std::string_view text :
+       {"declare", "def", "define", "var", "i32", "fp10.3"})
     token(text, L::RESERVED);
   token("_hello_world", L::IDENTIFIER);
   token("array", L::ARRAY);
@@ -160,31 +161,35 @@ void tokens() {
   token(";", L::SEMICOLON);
   token("{", L::LBRACE);
   token("}", L::RBRACE);
-  for (const char *text : {"12abc", "0b12", "0o8", "0x", "0xfg"})
+  for (std::string_view text : {"12abc", "0b12", "0o8", "0x", "0xfg"})
     token(text, L::BAD_NUMBER);
 }
 
-void diagnostic(const std::string &source, std::size_t line, std::size_t column,
-                const std::string &message) {
+void diagnostic(std::string_view source, const kquery::Diagnostic &expected) {
   const auto result = kquery::parse(source);
-  const auto &d = result.diagnostics();
-  if (d.size() == 1 && d[0].line == line && d[0].column == column &&
-      d[0].message == message)
+  if (result.diagnostics() == std::vector{expected})
     return;
   ++failures;
   std::cout << "wrong diagnostics for: " << source << '\n';
-  for (const auto &found : d)
+  for (const auto &found : result.diagnostics())
     std::cout << "  " << found.line << ':' << found.column << ": "
               << found.message << '\n';
 }
 
 void diagnostics() {
-  diagnostic("(query [] false)\n  oops", 2, 3,
-             "extraneous input 'oops' expecting {<EOF>, 'array', '('}");
-  diagnostic("(query [] (Eq 0))", 1, 16,
-             "mismatched input ')' expecting an expression");
-  diagnostic("(query [] false [] [5])", 1, 21,
-             "extraneous input '5' expecting a name or ']'");
+  diagnostic(
+      "(query [] false)\n  oops",
+      {.line = 2,
+       .column = 3,
+       .message = "extraneous input 'oops' expecting {<EOF>, 'array', '('}"});
+  diagnostic("(query [] (Eq 0))",
+             {.line = 1,
+              .column = 16,
+              .message = "mismatched input ')' expecting an expression"});
+  diagnostic("(query [] false [] [5])",
+             {.line = 1,
+              .column = 21,
+              .message = "extraneous input '5' expecting a name or ']'"});
 }
 
 }  // namespace

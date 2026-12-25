@@ -1,5 +1,7 @@
 #include "kquery/kquery.h"
 
+#include <format>
+
 #include "KQueryLexer.h"
 #include "antlr4-runtime.h"
 
@@ -9,20 +11,19 @@ namespace {
 // Where an expression or a name may start, ANTLR lists every operator, which is
 // around sixty tokens. Say what is meant instead.
 std::string shorten(const std::string &message) {
-  const std::string marker = " expecting {";
-  const auto start = message.find(marker);
+  const auto start = message.find(" expecting {");
   if (start == std::string::npos)
     return message;
-  const auto expects = [&](const char *token) {
-    return message.find(token, start) != std::string::npos;
-  };
-  if (!expects("IDENTIFIER"))
+  const std::string_view problem = std::string_view(message).substr(0, start);
+  const std::string_view expected = std::string_view(message).substr(start);
+  if (!expected.contains("IDENTIFIER"))
     return message;
-  std::string result = message.substr(0, start) + " expecting ";
-  result += expects("'true'") ? "an expression" : "a name";
-  for (const char *closing : {"')'", "']'"})
-    if (expects(closing))
-      result += std::string(" or ") + closing;
+  std::string result =
+      std::format("{} expecting {}", problem,
+                  expected.contains("'true'") ? "an expression" : "a name");
+  for (std::string_view closing : {"')'", "']'"})
+    if (expected.contains(closing))
+      result += std::format(" or {}", closing);
   return result;
 }
 
@@ -31,7 +32,8 @@ public:
   void syntaxError(antlr4::Recognizer *, antlr4::Token *, std::size_t line,
                    std::size_t column, const std::string &message,
                    std::exception_ptr) override {
-    diagnostics.push_back({line, column + 1, shorten(message)});
+    diagnostics.push_back(
+        {.line = line, .column = column + 1, .message = shorten(message)});
   }
 
   std::vector<Diagnostic> diagnostics;
