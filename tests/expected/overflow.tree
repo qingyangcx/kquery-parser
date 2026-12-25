@@ -1,0 +1,63 @@
+kquery
+  declaration
+    arrayDeclaration
+      'array'
+      name x
+      '['
+      '4'
+      ']'
+      ':'
+      'w32'
+      '->'
+      'w8'
+      '='
+      arrayInitializer symbolic
+  declaration
+    queryCommand
+      '('
+      'query'
+      constraintList
+        '['
+        expression
+          parenExpression
+            '('
+            binaryOp Ult
+            expression
+              constant
+                number 100
+            expression
+              name N0
+              ':'
+              parenExpression
+                '('
+                readOp ReadLSB
+                'w32'
+                expression
+                  constant
+                    number 0
+                version
+                  name x
+                ')'
+            ')'
+        ']'
+      expression
+        parenExpression
+          '('
+          binaryOp Eq
+          expression
+            constant
+              number 0
+          expression
+            parenExpression
+              '('
+              binaryOp Add
+              'w32'
+              expression
+                constant
+                  number 1
+              expression
+                name N0
+              ')'
+          ')'
+      ')'
+  '<EOF>'
